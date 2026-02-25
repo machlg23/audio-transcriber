@@ -1,0 +1,10 @@
+qwen3-asr-toolkit>=1.0.4
+dashscope
+librosa
+pydub
+silero_vad
+soundfile
+tqdm
+numpy
+srt
+onnxruntime
