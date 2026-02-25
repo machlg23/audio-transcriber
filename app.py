@@ -60,14 +60,15 @@ class TranscriptApp(tk.Tk):
         api_frame = ttk.Frame(self)
         api_frame.pack(fill="x", padx=18, pady=(4, 6))
         ttk.Label(api_frame, text="API Key:").pack(side="left")
-        self.api_key_var = tk.StringVar(value=self.cfg.get("api_key", ""))
-        api_entry = ttk.Entry(api_frame, textvariable=self.api_key_var, show="*", width=44)
+        self.api_key_var = tk.StringVar(value=os.environ.get("DASHSCOPE_API_KEY", ""))
+        api_entry = ttk.Entry(api_frame, textvariable=self.api_key_var, show="*", width=40)
         api_entry.pack(side="left", padx=(8, 4))
         self.show_key_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(
             api_frame, text="Show", variable=self.show_key_var,
             command=lambda: api_entry.configure(show="" if self.show_key_var.get() else "*"),
-        ).pack(side="left", padx=(0, 12))
+        ).pack(side="left")
+        ttk.Button(api_frame, text="Save Key", command=self._save_api_key).pack(side="left", padx=(4, 12))
 
         ttk.Label(api_frame, text="Server:").pack(side="left")
         self.server_var = tk.StringVar(value=self.cfg.get("server", "International (Singapore)"))
@@ -239,12 +240,8 @@ class TranscriptApp(tk.Tk):
 
         api_key = self.api_key_var.get().strip()
         if not api_key:
-            env_key = os.environ.get("DASHSCOPE_API_KEY", "")
-            if env_key:
-                api_key = env_key
-            else:
-                messagebox.showwarning("API Key Required", "Please enter your DashScope API key, or set the DASHSCOPE_API_KEY environment variable.")
-                return
+            messagebox.showwarning("API Key Required", "Please enter your API key and click 'Save Key', or set the DASHSCOPE_API_KEY environment variable.")
+            return
 
         selected = self._get_selected_files()
         if not selected:
@@ -321,8 +318,26 @@ class TranscriptApp(tk.Tk):
 
     # ── Persistence ──────────────────────────────────────────────────
 
+    def _save_api_key(self):
+        key = self.api_key_var.get().strip()
+        if not key:
+            messagebox.showwarning("Empty Key", "Please enter an API key first.")
+            return
+        os.environ["DASHSCOPE_API_KEY"] = key
+        try:
+            import subprocess
+            subprocess.run(
+                ["setx", "DASHSCOPE_API_KEY", key],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                check=True,
+            )
+            messagebox.showinfo("Saved", "API key saved to DASHSCOPE_API_KEY environment variable.")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to save environment variable: {e}")
+
     def _save_settings(self):
-        self.cfg["api_key"] = self.api_key_var.get().strip()
+        self.cfg.pop("api_key", None)
         self.cfg["server"] = self.server_var.get()
         self.cfg["last_folder"] = self.current_folder
         self.cfg["threads"] = self.threads_var.get()
